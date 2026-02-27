@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>宝石消消乐</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: white;
+        }
+        .game-title {
+            font-size: 28px;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .score-board {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 15px;
+        }
+        .score-item { text-align: center; }
+        .score-label { font-size: 12px; opacity: 0.7; }
+        .score-value { font-size: 20px; font-weight: bold; color: #feca57; }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 40px);
+            gap: 4px;
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 12px;
+        }
+        .cell {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.2s;
+        }
+        .cell.selected { box-shadow: 0 0 0 3px #fff; transform: scale(1.1); }
+        .gem-red { background: linear-gradient(135deg, #ff6b6b, #ee5a5a); }
+        .gem-blue { background: linear-gradient(135deg, #4ecdc4, #44a3aa); }
+        .gem-green { background: linear-gradient(135deg, #95e1d3, #6ab04c); }
+        .gem-yellow { background: linear-gradient(135deg, #feca57, #f39c12); }
+        .gem-purple { background: linear-gradient(135deg, #a29bfe, #6c5ce7); }
+        .gem-orange { background: linear-gradient(135deg, #ff9ff3, #f368e0); }
+        .controls { margin-top: 20px; display: flex; gap: 15px; }
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h1 class="game-title">💎 宝石消消乐</h1>
+    <div class="score-board">
+        <div class="score-item">
+            <div class="score-label">得分</div>
+            <div class="score-value" id="score">0</div>
+        </div>
+        <div class="score-item">
+            <div class="score-label">步数</div>
+            <div class="score-value" id="moves">30</div>
+        </div>
+    </div>
+    <div class="game-board" id="board"></div>
+    <div class="controls">
+        <button class="btn" onclick="initGame()">重新开始</button>
+    </div>
+
+    <script>
+        const ROWS = 8, COLS = 8;
+        const GEMS = ['💎', '🔷', '🔶', '💚', '💜', '🧡'];
+        const CLASSES = ['gem-red', 'gem-blue', 'gem-yellow', 'gem-green', 'gem-purple', 'gem-orange'];
+        let board = [];
+        let score = 0, moves = 30;
+        let selected = null;
+
+        function initGame() {
+            board = [];
+            score = 0;
+            moves = 30;
+            selected = null;
+            updateScore();
+            createBoard();
+        }
+
+        function createBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            for (let r = 0; r < ROWS; r++) {
+                board[r] = [];
+                for (let c = 0; c < COLS; c++) {
+                    let gem;
+                    do {
+                        gem = Math.floor(Math.random() * GEMS.length);
+                    } while (hasMatch(r, c, gem));
+                    board[r][c] = gem;
+                    createCell(r, c, gem);
+                }
+            }
+        }
+
+        function createCell(r, c, gem) {
+            const cell = document.createElement('div');
+            cell.className = `cell ${CLASSES[gem]}`;
+            cell.textContent = GEMS[gem];
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            cell.onclick = () => onCellClick(r, c);
+            document.getElementById('board').appendChild(cell);
+        }
+
+        function hasMatch(r, c, gem) {
+            let h = 1, v = 1;
+            for (let i = c - 1; i >= 0 && board[r][i] === gem; i--) h++;
+            for (let i = c + 1; i < COLS && board[r][i] === gem; i++) h++;
+            for (let i = r - 1; i >= 0 && board[i][c] === gem; i--) v++;
+            for (let i = r + 1; i < ROWS && board[i][c] === gem; i++) v++;
+            return h >= 3 || v >= 3;
+        }
+
+        function onCellClick(r, c) {
+            if (moves <= 0) return;
+            if (!selected) {
+                selected = {r, c};
+                getCell(r, c).classList.add('selected');
+            } else {
+                const {r: sr, c: sc} = selected;
+                if (sr === r && sc === c) {
+                    getCell(r, c).classList.remove('selected');
+                    selected = null;
+                } else if (isAdjacent(sr, sc, r, c)) {
+                    swap(sr, sc, r, c);
+                    getCell(sr, sc).classList.remove('selected');
+                    selected = null;
+                } else {
+                    getCell(sr, sc).classList.remove('selected');
+                    selected = {r, c};
+                    getCell(r, c).classList.add('selected');
+                }
+            }
+        }
+
+        function isAdjacent(r1, c1, r2, c2) {
+            return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+        }
+
+        function getCell(r, c) {
+            return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+        }
+
+        function swap(r1, c1, r2, c2) {
+            const temp = board[r1][c1];
+            board[r1][c1] = board[r2][c2];
+            board[r2][c2] = temp;
+            
+            const matches = findMatches();
+            if (matches.length > 0) {
+                moves--;
+                updateScore();
+                removeMatches(matches);
+            } else {
+                board[r1][c1] = board[r2][c2];
+                board[r2][c2] = temp;
+            }
+        }
+
+        function findMatches() {
+            const matches = new Set();
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS - 2; c++) {
+                    const gem = board[r][c];
+                    if (gem === board[r][c+1] && gem === board[r][c+2]) {
+                        matches.add(`${r},${c}`);
+                        matches.add(`${r},${c+1}`);
+                        matches.add(`${r},${c+2}`);
+                    }
+                }
+            }
+            for (let c = 0; c < COLS; c++) {
+                for (let r = 0; r < ROWS - 2; r++) {
+                    const gem = board[r][c];
+                    if (gem === board[r+1][c] && gem === board[r+2][c]) {
+                        matches.add(`${r},${c}`);
+                        matches.add(`${r+1},${c}`);
+                        matches.add(`${r+2},${c}`);
+                    }
+                }
+            }
+            return Array.from(matches).map(s => {
+                const [r, c] = s.split(',').map(Number);
+                return {r, c};
+            });
+        }
+
+        function removeMatches(matches) {
+            score += matches.length * 10;
+            updateScore();
+            matches.forEach(({r, c}) => {
+                board[r][c] = -1;
+            });
+            setTimeout(() => {
+                dropGems();
+                fillBoard();
+                const newMatches = findMatches();
+                if (newMatches.length > 0) {
+                    removeMatches(newMatches);
+                } else {
+                    renderBoard();
+                }
+            }, 200);
+        }
+
+        function dropGems() {
+            for (let c = 0; c < COLS; c++) {
+                let writePos = ROWS - 1;
+                for (let r = ROWS - 1; r >= 0; r--) {
+                    if (board[r][c] !== -1) {
+                        board[writePos][c] = board[r][c];
+                        if (writePos !== r) board[r][c] = -1;
+                        writePos--;
+                    }
+                }
+            }
+        }
+
+        function fillBoard() {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c] === -1) {
+                        board[r][c] = Math.floor(Math.random() * GEMS.length);
+                    }
+                }
+            }
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    createCell(r, c, board[r][c]);
+                }
+            }
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('moves').textContent = moves;
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
